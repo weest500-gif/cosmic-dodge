@@ -1,0 +1,1254 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Космический уворот — Cosmic Dodge</title>
+  <style>
+    :root {
+      --bg-deep: #050711;
+      --neon-cyan: #38f2ff;
+      --neon-purple: #a855f7;
+      --neon-amber: #fbbf24;
+      --neon-red: #fb7185;
+      --glass: rgba(12, 18, 38, 0.72);
+      --glass-border: rgba(56, 242, 255, 0.28);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    html, body {
+      width: 100dvw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Arial, sans-serif;
+      color: #f8fafc;
+      touch-action: none;
+    }
+
+    canvas {
+      display: block;
+      width: 100dvw;
+      height: 100dvh;
+    }
+
+    /* HUD */
+    .hud {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      padding: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 10px max(16px, env(safe-area-inset-left));
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      z-index: 10;
+      gap: 10px;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border-radius: 14px;
+      padding: 8px 13px;
+      display: flex;
+      flex-direction: column;
+      min-width: 78px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+    }
+
+    .pill-label {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #94a3b8;
+      line-height: 1.1;
+    }
+
+    .pill-value {
+      font-size: 18px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: #ffffff;
+      line-height: 1.25;
+    }
+
+    .pill-value.cyan { color: var(--neon-cyan); }
+    .pill-value.amber { color: var(--neon-amber); }
+
+    .shields {
+      display: flex;
+      gap: 5px;
+      margin-top: 3px;
+    }
+
+    .shield-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 4px;
+      background: linear-gradient(135deg, #38f2ff, #0284c7);
+      box-shadow: 0 0 10px rgba(56, 242, 255, 0.75);
+      transition: transform 0.2s ease, opacity 0.2s ease, background 0.2s ease;
+    }
+
+    .shield-dot.lost {
+      background: rgba(148, 163, 184, 0.2);
+      box-shadow: none;
+      transform: scale(0.82);
+    }
+
+    .icon-btn {
+      pointer-events: auto;
+      width: 42px;
+      height: 42px;
+      border-radius: 13px;
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      color: #e2e8f0;
+      font-size: 18px;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.2s ease, background 0.2s ease;
+    }
+
+    .icon-btn:hover {
+      border-color: var(--neon-cyan);
+      background: rgba(20, 32, 66, 0.88);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.93);
+    }
+
+    /* Overlays */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at center, rgba(8, 13, 30, 0.62) 0%, rgba(4, 6, 16, 0.86) 100%);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      z-index: 20;
+      transition: opacity 0.22s ease;
+    }
+
+    .overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 420px;
+      background: rgba(11, 17, 36, 0.9);
+      border: 1px solid rgba(56, 242, 255, 0.35);
+      border-radius: 24px;
+      padding: 28px 24px;
+      text-align: center;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65), 0 0 40px rgba(56, 242, 255, 0.12);
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--neon-cyan);
+      background: rgba(56, 242, 255, 0.12);
+      border: 1px solid rgba(56, 242, 255, 0.3);
+      margin-bottom: 12px;
+    }
+
+    h1 {
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-bottom: 10px;
+      background: linear-gradient(135deg, #ffffff 20%, #38f2ff 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .subtitle {
+      font-size: 14px;
+      line-height: 1.5;
+      color: #cbd5e1;
+      margin-bottom: 20px;
+    }
+
+    .controls-hint {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 22px;
+      text-align: left;
+    }
+
+    .hint-box {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 14px;
+      padding: 10px 12px;
+      font-size: 12px;
+      color: #cbd5e1;
+    }
+
+    .hint-box strong {
+      display: block;
+      color: #ffffff;
+      font-size: 13px;
+      margin-bottom: 3px;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+
+    .stat-card {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 16px;
+      padding: 12px;
+    }
+
+    .stat-card .label {
+      font-size: 11px;
+      color: #94a3b8;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .stat-card .val {
+      font-size: 24px;
+      font-weight: 800;
+      margin-top: 4px;
+      color: #ffffff;
+    }
+
+    .primary-btn {
+      width: 100%;
+      padding: 15px 20px;
+      border: none;
+      border-radius: 16px;
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      color: #04101f;
+      background: linear-gradient(135deg, #38f2ff 0%, #38bdf8 50%, #818cf8 100%);
+      box-shadow: 0 10px 28px rgba(56, 242, 255, 0.35);
+      cursor: pointer;
+      transition: transform 0.14s ease, box-shadow 0.2s ease;
+    }
+
+    .primary-btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 14px 34px rgba(56, 242, 255, 0.5);
+    }
+
+    .primary-btn:active {
+      transform: scale(0.98);
+    }
+
+    /* Touch Controls */
+    .touch-controls {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      padding: 12px max(18px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+      display: flex;
+      justify-content: space-between;
+      pointer-events: none;
+      z-index: 12;
+    }
+
+    .touch-btn {
+      pointer-events: auto;
+      width: 78px;
+      height: 78px;
+      border-radius: 24px;
+      background: rgba(15, 23, 48, 0.58);
+      border: 1.5px solid rgba(56, 242, 255, 0.32);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      color: #e2e8f0;
+      font-size: 28px;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+      transition: transform 0.08s ease, background 0.1s ease, border-color 0.1s ease;
+    }
+
+    .touch-btn.active {
+      transform: scale(0.92);
+      background: rgba(56, 242, 255, 0.24);
+      border-color: var(--neon-cyan);
+      color: #ffffff;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .touch-btn {
+        width: 60px;
+        height: 60px;
+        border-radius: 18px;
+        font-size: 22px;
+        opacity: 0.65;
+      }
+      .touch-btn:hover {
+        opacity: 1;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <div class="hud">
+    <div class="hud-group">
+      <div class="pill">
+        <span class="pill-label">Счёт</span>
+        <span class="pill-value cyan" id="scoreVal">0</span>
+      </div>
+      <div class="pill">
+        <span class="pill-label">Рекорд</span>
+        <span class="pill-value" id="bestVal">0</span>
+      </div>
+      <div class="pill">
+        <span class="pill-label">Щиты</span>
+        <div class="shields" id="shieldsBox">
+          <div class="shield-dot"></div>
+          <div class="shield-dot"></div>
+          <div class="shield-dot"></div>
+        </div>
+      </div>
+      <div class="pill" id="comboPill" style="display:none;">
+        <span class="pill-label">Комбо</span>
+        <span class="pill-value amber" id="comboVal">x2</span>
+      </div>
+    </div>
+
+    <div class="hud-group">
+      <button class="icon-btn" id="soundBtn" title="Звук" aria-label="Звук">🔊</button>
+      <button class="icon-btn" id="pauseBtn" title="Пауза (P)" aria-label="Пауза">⏸️</button>
+    </div>
+  </div>
+
+  <div class="touch-controls">
+    <button class="touch-btn" id="leftBtn" aria-label="Влево">◄</button>
+    <button class="touch-btn" id="rightBtn" aria-label="Вправо">►</button>
+  </div>
+
+  <!-- Start Overlay -->
+  <div class="overlay" id="startOverlay">
+    <div class="card">
+      <div class="badge">Аркадный симулятор полёта</div>
+      <h1>Космический уворот</h1>
+      <p class="subtitle">Маневрируйте в астероидном поясе, пролетайте вплотную к глыбам ради комбо-бонусов и берегите заряды щита.</p>
+      <div class="controls-hint">
+        <div class="hint-box">
+          <strong>⌨️ Клавиатура</strong>
+          Стрелки ◄ / ► или A / D, пауза — P / Esc
+        </div>
+        <div class="hint-box">
+          <strong>📱 Сенсорный экран</strong>
+          Кнопки снизу или касание левой / правой части экрана
+        </div>
+      </div>
+      <button class="primary-btn" id="startBtn">Запустить двигатели</button>
+    </div>
+  </div>
+
+  <!-- Pause Overlay -->
+  <div class="overlay hidden" id="pauseOverlay">
+    <div class="card">
+      <div class="badge">Полёт приостановлен</div>
+      <h1>Пауза</h1>
+      <p class="subtitle">Нажмите кнопку ниже или клавишу P / Esc, чтобы вернуться за штурвал.</p>
+      <button class="primary-btn" id="resumeBtn">Продолжить полёт</button>
+    </div>
+  </div>
+
+  <!-- Game Over Overlay -->
+  <div class="overlay hidden" id="gameOverOverlay">
+    <div class="card">
+      <div class="badge" style="color:#fb7185;border-color:rgba(251,113,133,0.35);background:rgba(251,113,133,0.12);">Щиты пробиты</div>
+      <h1>Корабль повреждён</h1>
+      <p class="subtitle" id="newRecordText" style="display:none;color:#fbbf24;font-weight:700;">Новый космический рекорд!</p>
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="label">Итоговый счёт</div>
+          <div class="val" id="finalScore">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="label">Лучший результат</div>
+          <div class="val" id="finalBest">0</div>
+        </div>
+      </div>
+      <button class="primary-btn" id="restartBtn">Новый вылет</button>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+
+      const scoreVal = document.getElementById('scoreVal');
+      const bestVal = document.getElementById('bestVal');
+      const shieldsBox = document.getElementById('shieldsBox');
+      const comboPill = document.getElementById('comboPill');
+      const comboVal = document.getElementById('comboVal');
+
+      const startOverlay = document.getElementById('startOverlay');
+      const pauseOverlay = document.getElementById('pauseOverlay');
+      const gameOverOverlay = document.getElementById('gameOverOverlay');
+      const finalScoreEl = document.getElementById('finalScore');
+      const finalBestEl = document.getElementById('finalBest');
+      const newRecordText = document.getElementById('newRecordText');
+
+      const startBtn = document.getElementById('startBtn');
+      const resumeBtn = document.getElementById('resumeBtn');
+      const restartBtn = document.getElementById('restartBtn');
+      const soundBtn = document.getElementById('soundBtn');
+      const pauseBtn = document.getElementById('pauseBtn');
+      const leftBtn = document.getElementById('leftBtn');
+      const rightBtn = document.getElementById('rightBtn');
+
+      let width = window.innerWidth;
+      let height = window.innerHeight;
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      function resize() {
+        width = window.innerWidth;
+        height = window.innerHeight;
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        if (player) {
+          player.y = height - Math.max(115, height * 0.16);
+          player.x = Math.max(player.radius + 12, Math.min(width - player.radius - 12, player.x));
+        }
+      }
+      window.addEventListener('resize', resize);
+
+      // Sound Engine (Web Audio API)
+      class SoundEngine {
+        constructor() {
+          this.ctx = null;
+          this.muted = false;
+          this.engineGain = null;
+          this.engineOsc = null;
+        }
+        init() {
+          if (this.ctx) return;
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          this.ctx = new AudioCtx();
+
+          // Subtle thruster drone
+          this.engineOsc = this.ctx.createOscillator();
+          this.engineGain = this.ctx.createGain();
+          const filter = this.ctx.createBiquadFilter();
+          this.engineOsc.type = 'sawtooth';
+          this.engineOsc.frequency.value = 52;
+          filter.type = 'lowpass';
+          filter.frequency.value = 140;
+          this.engineGain.gain.value = 0.0;
+
+          this.engineOsc.connect(filter);
+          filter.connect(this.engineGain);
+          this.engineGain.connect(this.ctx.destination);
+          this.engineOsc.start();
+        }
+        resume() {
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume();
+          }
+        }
+        setThruster(active, speedRatio = 0) {
+          if (!this.ctx || !this.engineGain || !this.engineOsc) return;
+          const now = this.ctx.currentTime;
+          if (this.muted || !active) {
+            this.engineGain.gain.setTargetAtTime(0, now, 0.08);
+          } else {
+            this.engineGain.gain.setTargetAtTime(0.035 + speedRatio * 0.025, now, 0.08);
+            this.engineOsc.frequency.setTargetAtTime(48 + speedRatio * 34, now, 0.08);
+          }
+        }
+        playNearMiss(combo) {
+          if (this.muted || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          const baseFreq = 440 + Math.min(combo, 10) * 55;
+          osc.frequency.setValueAtTime(baseFreq, now);
+          osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.45, now + 0.14);
+          gain.gain.setValueAtTime(0.09, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.17);
+        }
+        playHit() {
+          if (this.muted || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(150, now);
+          osc.frequency.exponentialRampToValueAtTime(36, now + 0.35);
+          gain.gain.setValueAtTime(0.22, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.38);
+        }
+        playGameOver() {
+          if (this.muted || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          [220, 175, 130].forEach((freq, idx) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, now + idx * 0.14);
+            gain.gain.setValueAtTime(0.14, now + idx * 0.14);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.14 + 0.25);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now + idx * 0.14);
+            osc.stop(now + idx * 0.14 + 0.26);
+          });
+        }
+        toggleMute() {
+          this.muted = !this.muted;
+          soundBtn.textContent = this.muted ? '🔇' : '🔊';
+          if (this.muted) this.setThruster(false);
+        }
+      }
+
+      const sound = new SoundEngine();
+
+      // Game state
+      let state = 'start'; // 'start' | 'playing' | 'paused' | 'gameover'
+      let score = 0;
+      let bestScore = Number(localStorage.getItem('cosmic_dodge_best') || 0);
+      bestVal.textContent = bestScore;
+
+      let shields = 3;
+      let combo = 1;
+      let comboTimer = 0;
+      let difficulty = 1;
+      let shakeTime = 0;
+      let spawnTimer = 0;
+      let lastTime = 0;
+
+      const input = {
+        left: false,
+        right: false,
+        touchLeft: false,
+        touchRight: false
+      };
+
+      const player = {
+        x: width / 2,
+        y: height - 130,
+        vx: 0,
+        radius: 20,
+        tilt: 0,
+        invuln: 0
+      };
+
+      let stars = [];
+      let planets = [];
+      let asteroids = [];
+      let particles = [];
+      let floatingTexts = [];
+
+      function initBackdrop() {
+        stars = [];
+        const starCount = Math.min(140, Math.floor((width * height) / 7500));
+        for (let i = 0; i < starCount; i++) {
+          stars.push({
+            x: Math.random() * width,
+            y: Math.random() * height,
+            size: Math.random() * 2 + 0.6,
+            speed: Math.random() * 70 + 25,
+            alpha: Math.random() * 0.7 + 0.25
+          });
+        }
+        planets = [
+          {
+            x: width * 0.18,
+            y: height * 0.22,
+            r: Math.min(width, height) * 0.09,
+            color1: '#1e1b4b',
+            color2: '#312e81',
+            speed: 8
+          },
+          {
+            x: width * 0.82,
+            y: height * 0.55,
+            r: Math.min(width, height) * 0.05,
+            color1: '#0f2942',
+            color2: '#0284c7',
+            speed: 14
+          }
+        ];
+      }
+
+      function updateShieldUI() {
+        const dots = shieldsBox.querySelectorAll('.shield-dot');
+        dots.forEach((dot, idx) => {
+          dot.classList.toggle('lost', idx >= shields);
+        });
+      }
+
+      function resetGame() {
+        score = 0;
+        shields = 3;
+        combo = 1;
+        comboTimer = 0;
+        difficulty = 1;
+        shakeTime = 0;
+        spawnTimer = 0;
+        asteroids = [];
+        particles = [];
+        floatingTexts = [];
+
+        const scale = Math.max(0.82, Math.min(1.15, width / 520));
+        player.radius = Math.round(20 * scale);
+        player.x = width / 2;
+        player.y = height - Math.max(115, height * 0.16);
+        player.vx = 0;
+        player.tilt = 0;
+        player.invuln = 0;
+
+        scoreVal.textContent = '0';
+        comboPill.style.display = 'none';
+        updateShieldUI();
+      }
+
+      function startGame() {
+        sound.init();
+        sound.resume();
+        resetGame();
+        state = 'playing';
+        startOverlay.classList.add('hidden');
+        pauseOverlay.classList.add('hidden');
+        gameOverOverlay.classList.add('hidden');
+      }
+
+      function togglePause(forcePause) {
+        if (state !== 'playing' && state !== 'paused') return;
+        const shouldPause = typeof forcePause === 'boolean' ? forcePause : state === 'playing';
+        if (shouldPause) {
+          state = 'paused';
+          sound.setThruster(false);
+          pauseOverlay.classList.remove('hidden');
+        } else {
+          state = 'playing';
+          lastTime = performance.now();
+          pauseOverlay.classList.add('hidden');
+        }
+      }
+
+      function endGame() {
+        state = 'gameover';
+        sound.setThruster(false);
+        sound.playGameOver();
+        const finalPts = Math.floor(score);
+        finalScoreEl.textContent = finalPts;
+        if (finalPts > bestScore) {
+          bestScore = finalPts;
+          localStorage.setItem('cosmic_dodge_best', String(bestScore));
+          bestVal.textContent = bestScore;
+          newRecordText.style.display = 'block';
+        } else {
+          newRecordText.style.display = 'none';
+        }
+        finalBestEl.textContent = bestScore;
+        gameOverOverlay.classList.remove('hidden');
+      }
+
+      function spawnAsteroid() {
+        const scale = Math.max(0.78, Math.min(1.25, width / 560));
+        const r = (18 + Math.random() * 26) * scale;
+        const margin = r + 10;
+        const x = margin + Math.random() * Math.max(20, width - margin * 2);
+        const vy = (210 + Math.random() * 140) * (1 + (difficulty - 1) * 0.34);
+        const vx = (Math.random() - 0.5) * 65 * difficulty;
+
+        const vertices = [];
+        const points = 10 + Math.floor(Math.random() * 5);
+        for (let i = 0; i < points; i++) {
+          const angle = (i / points) * Math.PI * 2;
+          const jitter = 0.78 + Math.random() * 0.32;
+          vertices.push({
+            x: Math.cos(angle) * r * jitter,
+            y: Math.sin(angle) * r * jitter
+          });
+        }
+
+        const craters = [];
+        const craterCount = 2 + Math.floor(Math.random() * 3);
+        for (let i = 0; i < craterCount; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const dist = Math.random() * r * 0.45;
+          craters.push({
+            x: Math.cos(a) * dist,
+            y: Math.sin(a) * dist,
+            r: r * (0.12 + Math.random() * 0.14)
+          });
+        }
+
+        asteroids.push({
+          x,
+          y: -r - 20,
+          vx,
+          vy,
+          r,
+          rot: Math.random() * Math.PI * 2,
+          vRot: (Math.random() - 0.5) * 2.6,
+          vertices,
+          craters,
+          nearMissed: false
+        });
+      }
+
+      function emitParticles(x, y, color, count, speedScale = 1) {
+        for (let i = 0; i < count; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const spd = (40 + Math.random() * 180) * speedScale;
+          particles.push({
+            x,
+            y,
+            vx: Math.cos(a) * spd,
+            vy: Math.sin(a) * spd,
+            size: 2 + Math.random() * 3.5,
+            life: 0.35 + Math.random() * 0.45,
+            maxLife: 0.8,
+            color
+          });
+        }
+      }
+
+      function addFloatingText(x, y, text, color) {
+        floatingTexts.push({
+          x,
+          y,
+          text,
+          color,
+          life: 0.9
+        });
+      }
+
+      function update(dt) {
+        // Update background stars & planets even in menus
+        const bgMult = state === 'playing' ? (1 + (difficulty - 1) * 0.35) : 0.45;
+        for (const s of stars) {
+          s.y += s.speed * bgMult * dt;
+          if (s.y > height) {
+            s.y = -4;
+            s.x = Math.random() * width;
+          }
+        }
+        for (const p of planets) {
+          p.y += p.speed * bgMult * dt;
+          if (p.y - p.r > height) {
+            p.y = -p.r - 40;
+            p.x = Math.random() * width;
+          }
+        }
+
+        if (state !== 'playing') return;
+
+        // Difficulty & score progression
+        difficulty += dt * 0.045;
+        score += dt * 18 * difficulty;
+        scoreVal.textContent = Math.floor(score);
+
+        if (combo > 1) {
+          comboTimer -= dt;
+          if (comboTimer <= 0) {
+            combo = 1;
+            comboPill.style.display = 'none';
+          }
+        }
+
+        if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
+        if (player.invuln > 0) player.invuln = Math.max(0, player.invuln - dt);
+
+        // Player movement physics
+        const moveLeft = input.left || input.touchLeft;
+        const moveRight = input.right || input.touchRight;
+        const dir = (moveRight ? 1 : 0) - (moveLeft ? 1 : 0);
+
+        const maxSpeed = Math.max(360, width * 0.72);
+        const accel = maxSpeed * 6.2;
+        const friction = 8.5;
+
+        if (dir !== 0) {
+          player.vx += dir * accel * dt;
+          player.vx = Math.max(-maxSpeed, Math.min(maxSpeed, player.vx));
+        } else {
+          player.vx -= player.vx * Math.min(1, friction * dt);
+        }
+
+        player.x += player.vx * dt;
+        const pad = player.radius + 10;
+        if (player.x < pad) {
+          player.x = pad;
+          player.vx = 0;
+        } else if (player.x > width - pad) {
+          player.x = width - pad;
+          player.vx = 0;
+        }
+
+        const targetTilt = (player.vx / maxSpeed) * 0.36;
+        player.tilt += (targetTilt - player.tilt) * Math.min(1, 14 * dt);
+
+        sound.setThruster(true, Math.abs(player.vx) / maxSpeed);
+
+        // Engine exhaust particles
+        if (Math.random() < 0.85) {
+          particles.push({
+            x: player.x + (Math.random() - 0.5) * 8,
+            y: player.y + player.radius * 0.95,
+            vx: -player.vx * 0.15 + (Math.random() - 0.5) * 26,
+            vy: 130 + Math.random() * 90,
+            size: 2.2 + Math.random() * 2.5,
+            life: 0.22 + Math.random() * 0.14,
+            maxLife: 0.36,
+            color: Math.random() > 0.35 ? '#38f2ff' : '#fbbf24'
+          });
+        }
+
+        // Spawn asteroids
+        spawnTimer -= dt;
+        const spawnInterval = Math.max(0.24, 0.78 / Math.pow(difficulty, 0.65));
+        if (spawnTimer <= 0) {
+          spawnAsteroid();
+          spawnTimer = spawnInterval * (0.75 + Math.random() * 0.5);
+        }
+
+        // Update asteroids
+        for (let i = asteroids.length - 1; i >= 0; i--) {
+          const a = asteroids[i];
+          a.x += a.vx * dt;
+          a.y += a.vy * dt;
+          a.rot += a.vRot * dt;
+
+          if (a.x < a.r || a.x > width - a.r) {
+            a.vx *= -1;
+          }
+
+          const dx = a.x - player.x;
+          const dy = a.y - player.y;
+          const dist = Math.hypot(dx, dy);
+          const hitDist = a.r * 0.84 + player.radius * 0.82;
+
+          // Near-miss bonus
+          if (!a.nearMissed && dist < hitDist + 42 && a.y > player.y - a.r) {
+            a.nearMissed = true;
+            combo = Math.min(10, combo + 1);
+            comboTimer = 3.2;
+            const bonus = 25 * combo;
+            score += bonus;
+            scoreVal.textContent = Math.floor(score);
+            comboVal.textContent = 'x' + combo;
+            comboPill.style.display = 'flex';
+            sound.playNearMiss(combo);
+            addFloatingText(player.x, player.y - 34, `+${bonus} БЛИЗКО!`, '#fbbf24');
+          }
+
+          // Collision check
+          if (dist < hitDist) {
+            asteroids.splice(i, 1);
+            emitParticles(a.x, a.y, '#94a3b8', 18, 1.1);
+            emitParticles(player.x, player.y, '#38f2ff', 14, 1.2);
+
+            if (player.invuln <= 0) {
+              shields -= 1;
+              updateShieldUI();
+              combo = 1;
+              comboPill.style.display = 'none';
+              shakeTime = 0.32;
+              player.invuln = 1.35;
+              sound.playHit();
+              addFloatingText(player.x, player.y - 36, 'УДАР ПО ЩИТУ!', '#fb7185');
+
+              if (shields <= 0) {
+                emitParticles(player.x, player.y, '#fb7185', 42, 1.6);
+                endGame();
+                return;
+              }
+            }
+            continue;
+          }
+
+          if (a.y - a.r > height + 40) {
+            asteroids.splice(i, 1);
+          }
+        }
+
+        // Update particles
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const pt = particles[i];
+          pt.x += pt.vx * dt;
+          pt.y += pt.vy * dt;
+          pt.life -= dt;
+          if (pt.life <= 0) particles.splice(i, 1);
+        }
+
+        // Update floating texts
+        for (let i = floatingTexts.length - 1; i >= 0; i--) {
+          const ft = floatingTexts[i];
+          ft.y -= 38 * dt;
+          ft.life -= dt;
+          if (ft.life <= 0) floatingTexts.splice(i, 1);
+        }
+      }
+
+      function drawRocket() {
+        ctx.save();
+        ctx.translate(player.x, player.y);
+        ctx.rotate(player.tilt);
+
+        if (player.invuln > 0 && Math.floor(player.invuln * 16) % 2 === 0) {
+          ctx.globalAlpha = 0.45;
+        }
+
+        const r = player.radius;
+
+        // Thruster flame
+        const flameLen = r * (1.05 + Math.random() * 0.45);
+        const flameGrad = ctx.createLinearGradient(0, r * 0.7, 0, r * 0.7 + flameLen);
+        flameGrad.addColorStop(0, '#ffffff');
+        flameGrad.addColorStop(0.35, '#38f2ff');
+        flameGrad.addColorStop(1, 'rgba(56, 242, 255, 0)');
+        ctx.fillStyle = flameGrad;
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.34, r * 0.72);
+        ctx.lineTo(0, r * 0.72 + flameLen);
+        ctx.lineTo(r * 0.34, r * 0.72);
+        ctx.closePath();
+        ctx.fill();
+
+        // Wings
+        ctx.fillStyle = '#0284c7';
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.45, r * 0.15);
+        ctx.lineTo(-r * 1.05, r * 0.85);
+        ctx.lineTo(-r * 0.35, r * 0.72);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(r * 0.45, r * 0.15);
+        ctx.lineTo(r * 1.05, r * 0.85);
+        ctx.lineTo(r * 0.35, r * 0.72);
+        ctx.closePath();
+        ctx.fill();
+
+        // Fuselage
+        const bodyGrad = ctx.createLinearGradient(-r * 0.6, 0, r * 0.6, 0);
+        bodyGrad.addColorStop(0, '#cbd5e1');
+        bodyGrad.addColorStop(0.5, '#ffffff');
+        bodyGrad.addColorStop(1, '#94a3b8');
+        ctx.fillStyle = bodyGrad;
+        ctx.beginPath();
+        ctx.moveTo(0, -r * 1.25);
+        ctx.quadraticCurveTo(r * 0.68, -r * 0.25, r * 0.46, r * 0.75);
+        ctx.lineTo(-r * 0.46, r * 0.75);
+        ctx.quadraticCurveTo(-r * 0.68, -r * 0.25, 0, -r * 1.25);
+        ctx.closePath();
+        ctx.fill();
+
+        // Nose cone accent
+        ctx.fillStyle = '#fb7185';
+        ctx.beginPath();
+        ctx.moveTo(0, -r * 1.25);
+        ctx.quadraticCurveTo(r * 0.26, -r * 0.82, r * 0.28, -r * 0.68);
+        ctx.lineTo(-r * 0.28, -r * 0.68);
+        ctx.quadraticCurveTo(-r * 0.26, -r * 0.82, 0, -r * 1.25);
+        ctx.closePath();
+        ctx.fill();
+
+        // Porthole window
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(0, -r * 0.12, r * 0.28, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#38f2ff';
+        ctx.beginPath();
+        ctx.arc(0, -r * 0.12, r * 0.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = 'rgba(255,255,255,0.75)';
+        ctx.beginPath();
+        ctx.arc(-r * 0.06, -r * 0.18, r * 0.06, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Energy shield aura
+        if (shields > 0) {
+          ctx.strokeStyle = player.invuln > 0 ? 'rgba(251, 191, 36, 0.75)' : 'rgba(56, 242, 255, 0.26)';
+          ctx.lineWidth = player.invuln > 0 ? 2.5 : 1.5;
+          ctx.beginPath();
+          ctx.arc(0, -r * 0.1, r * 1.38, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        ctx.restore();
+      }
+
+      function drawAsteroid(a) {
+        ctx.save();
+        ctx.translate(a.x, a.y);
+        ctx.rotate(a.rot);
+
+        const grad = ctx.createRadialGradient(-a.r * 0.3, -a.r * 0.3, a.r * 0.1, 0, 0, a.r);
+        grad.addColorStop(0, '#64748b');
+        grad.addColorStop(0.65, '#334155');
+        grad.addColorStop(1, '#1e293b');
+
+        ctx.fillStyle = grad;
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 1.4;
+
+        ctx.beginPath();
+        a.vertices.forEach((v, idx) => {
+          if (idx === 0) ctx.moveTo(v.x, v.y);
+          else ctx.lineTo(v.x, v.y);
+        });
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.45)';
+        for (const c of a.craters) {
+          ctx.beginPath();
+          ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.restore();
+      }
+
+      function render() {
+        ctx.save();
+        if (shakeTime > 0) {
+          const mag = shakeTime * 22;
+          ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
+        }
+
+        // Deep space gradient
+        const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
+        bgGrad.addColorStop(0, '#040611');
+        bgGrad.addColorStop(0.5, '#090e24');
+        bgGrad.addColorStop(1, '#0d1533');
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, width, height);
+
+        // Distant planets
+        for (const p of planets) {
+          const pg = ctx.createRadialGradient(p.x - p.r * 0.3, p.y - p.r * 0.3, p.r * 0.1, p.x, p.y, p.r);
+          pg.addColorStop(0, p.color2);
+          pg.addColorStop(1, p.color1);
+          ctx.fillStyle = pg;
+          ctx.globalAlpha = 0.45;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalAlpha = 1;
+        }
+
+        // Stars
+        for (const s of stars) {
+          ctx.fillStyle = `rgba(226, 232, 240, ${s.alpha})`;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Particles
+        for (const pt of particles) {
+          ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+          ctx.fillStyle = pt.color;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        // Asteroids
+        for (const a of asteroids) {
+          drawAsteroid(a);
+        }
+
+        // Player
+        if (state !== 'gameover') {
+          drawRocket();
+        }
+
+        // Floating texts
+        ctx.font = '800 14px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+        ctx.textAlign = 'center';
+        for (const ft of floatingTexts) {
+          ctx.globalAlpha = Math.max(0, ft.life);
+          ctx.fillStyle = ft.color;
+          ctx.fillText(ft.text, ft.x, ft.y);
+        }
+        ctx.globalAlpha = 1;
+
+        ctx.restore();
+      }
+
+      function loop(now) {
+        const dt = Math.min(0.05, (now - lastTime) / 1000 || 0.016);
+        lastTime = now;
+        update(dt);
+        render();
+        requestAnimationFrame(loop);
+      }
+
+      // Keyboard controls
+      window.addEventListener('keydown', (e) => {
+        if (e.code === 'ArrowLeft' || e.code === 'KeyA') input.left = true;
+        if (e.code === 'ArrowRight' || e.code === 'KeyD') input.right = true;
+        if (e.code === 'KeyP' || e.code === 'Escape') {
+          if (state === 'playing' || state === 'paused') togglePause();
+        }
+        if ((e.code === 'Space' || e.code === 'Enter') && (state === 'start' || state === 'gameover')) {
+          e.preventDefault();
+          startGame();
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        if (e.code === 'ArrowLeft' || e.code === 'KeyA') input.left = false;
+        if (e.code === 'ArrowRight' || e.code === 'KeyD') input.right = false;
+      });
+
+      // Touch & pointer controls for buttons
+      function bindHoldButton(btn, prop) {
+        const down = (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          input[prop] = true;
+          btn.classList.add('active');
+        };
+        const up = (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          input[prop] = false;
+          btn.classList.remove('active');
+        };
+        btn.addEventListener('pointerdown', down);
+        btn.addEventListener('pointerup', up);
+        btn.addEventListener('pointercancel', up);
+        btn.addEventListener('pointerleave', up);
+      }
+
+      bindHoldButton(leftBtn, 'touchLeft');
+      bindHoldButton(rightBtn, 'touchRight');
+
+      // Full-screen touch halves support
+      const activeTouches = new Map();
+      function syncTouchHalves() {
+        let l = false;
+        let r = false;
+        for (const x of activeTouches.values()) {
+          if (x < width / 2) l = true;
+          else r = true;
+        }
+        input.touchLeft = l;
+        input.touchRight = r;
+        leftBtn.classList.toggle('active', l);
+        rightBtn.classList.toggle('active', r);
+      }
+
+      canvas.addEventListener('touchstart', (e) => {
+        if (state !== 'playing') return;
+        for (const t of e.changedTouches) {
+          activeTouches.set(t.identifier, t.clientX);
+        }
+        syncTouchHalves();
+      }, { passive: true });
+
+      canvas.addEventListener('touchmove', (e) => {
+        if (state !== 'playing') return;
+        for (const t of e.changedTouches) {
+          activeTouches.set(t.identifier, t.clientX);
+        }
+        syncTouchHalves();
+      }, { passive: true });
+
+      const clearTouches = (e) => {
+        for (const t of e.changedTouches) {
+          activeTouches.delete(t.identifier);
+        }
+        syncTouchHalves();
+      };
+      canvas.addEventListener('touchend', clearTouches, { passive: true });
+      canvas.addEventListener('touchcancel', clearTouches, { passive: true });
+
+      // Auto-pause on tab switch
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden && state === 'playing') {
+          togglePause(true);
+        }
+      });
+
+      // UI Buttons
+      startBtn.addEventListener('click', startGame);
+      restartBtn.addEventListener('click', startGame);
+      resumeBtn.addEventListener('click', () => togglePause(false));
+      pauseBtn.addEventListener('click', () => togglePause());
+      soundBtn.addEventListener('click', () => {
+        sound.init();
+        sound.toggleMute();
+      });
+
+      resize();
+      initBackdrop();
+      lastTime = performance.now();
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
